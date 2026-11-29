@@ -1,0 +1,68 @@
+name: Release
+
+# Every merged version bump in package.json becomes a git tag and a GitHub
+# release named v<version>.  Tags are the pin target for every consumer:
+# Socratic Trade and Usage-Monitor pin the npm git dependency
+# github:Simple-With-Us/congress-trading-shared#v<version>, and
+# Congress.Trade vendors the tagged release (see its
+# app/vendor/congress-trading-shared/VENDOR-PROVENANCE.md).  Before this
+# workflow the tags were cut by hand and the releases drifted (eleven-plus
+# tags, two releases), so a merged bump propagated nowhere until someone
+# remembered to tag it.  This workflow closes that gap only: consumers
+# still choose when to move their pin, and this workflow never edits a
+# consumer repo.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Read package version
+        id: pkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -r .version package.json)"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json version '$VERSION' is not a plain X.Y.Z version; refusing to tag"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether the tag already exists
+        id: tag
+        shell: bash
+        env:
+          TAG: ${{ steps.pkg.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Tag ${TAG} already exists; nothing to release"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create the tag and GitHub release
+        if: steps.tag.outputs.exists == 'false'
+        shell: bash
+        env:
+          GH_TOKEN: <redacted>
+          TAG: ${{ steps.pkg.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          echo "::notice::Released ${TAG} at ${GITHUB_SHA}"
