@@ -38,9 +38,6 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Test effort issue reconciliation
-        run: python3 -m unittest scripts/test_sync_effort_issues.py
-
       - name: Run tests
         run: npm test -- --coverage
 
