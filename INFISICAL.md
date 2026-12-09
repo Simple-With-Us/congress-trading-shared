@@ -54,11 +54,12 @@ await settings.refresh();
 settings.stop();
 ```
 
-Auth: universal auth.  Credentials come from the `clientId`/`clientSecret` options, falling back to the `INFISICAL_CLIENT_ID` / `INFISICAL_CLIENT_SECRET` environment variables.  Keep those in the machine's secret store (Infisical machine identity), never in code.
+Auth: exactly one credential form — a service token or universal auth.  A service token comes from the `serviceToken` option, falling back to the `INFISICAL_SERVICE_TOKEN` environment variable; the client presents it directly as the bearer token on every read and write and never calls the universal-auth login endpoint, so a 401 in service-token mode surfaces as an error instead of triggering a re-login.  Universal-auth credentials come from the `clientId`/`clientSecret` options, falling back to the `INFISICAL_CLIENT_ID` / `INFISICAL_CLIENT_SECRET` environment variables.  Supplying both forms, or neither, is a construction error.  Keep credentials in the machine's secret store, never in code.  A read-only service token makes `set()` fail loudly with `InfisicalWriteError`; consumers with admin write-through need a write-capable token for their project.
 
 ## Rotation notes
 
 - To rotate a value, an admin edits the key in the Infisical UI (or calls `settings.set()` from an admin surface) — the change propagates to running instances on the next background refresh (≤ 5 minutes by default), no deploy needed.
 - To force immediate propagation, trigger an on-demand `refresh()` (SIGHUP handler, admin "Reload settings" action) on each instance.
 - Rotating the universal-auth client secret itself: update `INFISICAL_CLIENT_SECRET` in the machine's secret store, then restart instances — the client re-authenticates on next startup (and once on a 401 mid-flight).
+- Rotating a service token: update `INFISICAL_SERVICE_TOKEN` in the machine's secret store, then restart instances — service tokens are presented as-is, so there is no login session to refresh and a rejected token surfaces as a load or write error until it is replaced.
 - If a refresh fails, instances log loudly (`[infisical-settings] Refresh failed ...`) and keep serving last-known-good values; fix Infisical-side access, and the next interval recovers automatically.
