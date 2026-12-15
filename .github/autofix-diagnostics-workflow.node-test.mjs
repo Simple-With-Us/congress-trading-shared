@@ -280,7 +280,7 @@ test('the local caller forwards only secrets the vendored reusable declares', as
   assert.ok(externalPin, 'the external fleet reusable must stay pinned by SHA');
   assert.equal(
     externalPin[1],
-    'f8e13e6baebc7fdbcb451b8b1a0b97822bd1fe0b',
+    '57f669002a8b3d273748beabc23029b4d1fa3c02',
     'the external reusable pin changed:  re-check that it still declares every secret this caller forwards, then update this expectation',
   );
   assert.deepEqual(
