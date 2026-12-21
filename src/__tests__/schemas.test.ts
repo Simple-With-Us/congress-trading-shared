@@ -1373,13 +1373,25 @@ describe("ClientTransactionSchema", () => {
 });
 
 describe("ClientFilingSchema", () => {
-  it("parses valid filing", () => {
-    const result = ClientFilingSchema.safeParse({
-      filedDate: "2024-01-15",
-      firstSeenAt: "2024-01-15T10:00:00Z",
-      sourceUrl: "https://example.com/doc",
-    });
-    expect(result.success).toBe(true);
+  const legacyFiling = {
+    filedDate: "2024-01-15",
+    firstSeenAt: "2024-01-15T10:00:00Z",
+    sourceUrl: "https://example.com/doc",
+  };
+
+  it("accepts older payloads without timeliness metadata", () => {
+    expect(ClientFilingSchema.parse(legacyFiling)).toEqual(legacyFiling);
+  });
+
+  it("preserves the filing status and lag used by trade clients", () => {
+    const filing = { ...legacyFiling, stockActStatus: "late", lagDays: 57 };
+    expect(ClientFilingSchema.parse(filing)).toEqual(filing);
+  });
+
+  it("accepts explicit nulls and rejects an unknown status", () => {
+    const filing = { ...legacyFiling, stockActStatus: null, lagDays: null };
+    expect(ClientFilingSchema.parse(filing)).toEqual(filing);
+    expect(ClientFilingSchema.safeParse({ ...legacyFiling, stockActStatus: "unknown" }).success).toBe(false);
   });
 });
 
