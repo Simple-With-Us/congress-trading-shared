@@ -578,6 +578,8 @@ export const ClientFilingSchema = z.object({
   filedDate: z.string().nullable(),
   firstSeenAt: z.string().nullable(),
   sourceUrl: z.string().nullable(),
+  stockActStatus: z.enum(["on_time", "late", "severely_late"]).nullable().optional(),
+  lagDays: z.number().nullable().optional(),
 });
 export type ClientFiling = z.infer<typeof ClientFilingSchema>;
 
